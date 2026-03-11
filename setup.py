@@ -70,6 +70,17 @@ setup(
         "dbt-core~={}".format(dbt_core_version),
         "mysql-connector-python>=8.0.0",
     ],
+    extras_require={
+        "python-models": [
+            "sqlalchemy>=1.4.0",
+            "pandas>=1.0.0",
+        ],
+        "pyspark": [
+            "sqlalchemy>=1.4.0",
+            "pandas>=1.0.0",
+            "pyspark>=3.0.0",
+        ],
+    },
     zip_safe=False,
     classifiers=[
         "Development Status :: 3 - Alpha",

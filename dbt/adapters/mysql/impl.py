@@ -1,23 +1,29 @@
 from concurrent.futures import Future
 from dataclasses import asdict
-from typing import Optional, List, Dict, Any, Iterable, Tuple
+from typing import Optional, List, Dict, Any, Iterable, Tuple, Type
 import agate
 
 import dbt
 import dbt.exceptions
 
 from dbt.adapters.base.impl import catch_as_completed
+from dbt.adapters.base import PythonJobHelper
 from dbt.adapters.sql import SQLAdapter
 from dbt.adapters.mysql import MySQLConnectionManager
 from dbt.adapters.mysql import MySQLRelation
 from dbt.adapters.mysql import MySQLColumn
 from dbt.adapters.base import BaseRelation
+from dbt.contracts.connection import AdapterResponse
 from dbt.contracts.graph.nodes import ConstraintType
 from dbt.adapters.base.impl import ConstraintSupport
 from dbt.contracts.graph.manifest import Manifest
 from dbt.clients.agate_helper import DEFAULT_TYPE_TESTER
 from dbt.events import AdapterLogger
 from dbt.utils import executor
+from dbt.adapters.mysql.python_submissions import (
+    MySQLPandasPythonJobHelper,
+    MySQLPySparkPythonJobHelper,
+)
 
 logger = AdapterLogger("mysql")
 
@@ -42,6 +48,22 @@ class MySQLAdapter(SQLAdapter):
         # table is created.
         ConstraintType.foreign_key: ConstraintSupport.NOT_SUPPORTED,
     }
+
+    @property
+    def default_python_submission_method(self) -> str:
+        return "pandas"
+
+    @property
+    def python_submission_helpers(self) -> Dict[str, Type[PythonJobHelper]]:
+        return {
+            "pandas": MySQLPandasPythonJobHelper,
+            "pyspark": MySQLPySparkPythonJobHelper,
+        }
+
+    def generate_python_submission_response(
+        self, submission_result: Any
+    ) -> AdapterResponse:
+        return AdapterResponse(_message="OK", code="OK")
 
     @classmethod
     def date_function(cls):

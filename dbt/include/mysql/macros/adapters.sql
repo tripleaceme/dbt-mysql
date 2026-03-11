@@ -32,24 +32,28 @@
     {%- endcall %}
 {% endmacro %}
 
-{% macro mysql__create_table_as(temporary, relation, sql) -%}
-  {%- set sql_header = config.get('sql_header', none) -%}
+{% macro mysql__create_table_as(temporary, relation, compiled_code, language='sql') -%}
+  {%- if language == 'python' -%}
+    {{ py_write_table(compiled_code=compiled_code, target_relation=relation) }}
+  {%- else -%}
+    {%- set sql_header = config.get('sql_header', none) -%}
 
-  {{ sql_header if sql_header is not none }}
+    {{ sql_header if sql_header is not none }}
 
-  create {% if temporary: -%}temporary{%- endif %} table
-    {{ relation.include(database=False) }}
-    {% set contract_config = config.get('contract') %}
-    {% if contract_config.enforced %}
-      {{ get_assert_columns_equivalent(sql) }}
-      {{ get_table_columns_and_constraints() }}
-      {%- set sql = get_select_subquery(sql) %}
-    {% else %}
-      as
-    {% endif %}
-    (
-      {{ sql }}
-    )
+    create {% if temporary: -%}temporary{%- endif %} table
+      {{ relation.include(database=False) }}
+      {% set contract_config = config.get('contract') %}
+      {% if contract_config.enforced %}
+        {{ get_assert_columns_equivalent(compiled_code) }}
+        {{ get_table_columns_and_constraints() }}
+        {%- set compiled_code = get_select_subquery(compiled_code) %}
+      {% else %}
+        as
+      {% endif %}
+      (
+        {{ compiled_code }}
+      )
+  {%- endif -%}
 {% endmacro %}
 
 {% macro mysql__current_timestamp() -%}

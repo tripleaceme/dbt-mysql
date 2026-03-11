@@ -48,6 +48,8 @@ $ python -m pip install dbt-mysql
 |     ✅     |     ✅     |  ✅  | Custom data tests           |
 |     ✅     |     ✅     |  ✅  | Docs generate               |
 |     🤷     |     🤷     |  ✅  | Snapshots                   |
+|     ❌     |     ❌     |  ✅  | Python models (pandas)      |
+|     ❌     |     ❌     |  ✅  | Python models (PySpark)     |
 
 Notes:
 - Ephemeral materializations rely upon [Common Table Expressions](https://en.wikipedia.org/wiki/Hierarchical_and_recursive_queries_in_SQL) (CTEs), which are not supported until MySQL 8.0
@@ -101,6 +103,83 @@ your_profile_name:
 | ssl_disabled    | Set to enable or disable TLS connectivity to mysql5.x                               | Optional                                                           | `True` or `False`                              |
 | charset         | Specify charset to be used by a connection                                          | Optional                                                           | `utf8mb4`                                      |
 | collation       | Set to enable or disable TLS connectivity to mysql5.x                               | Optional                                                           | `utf8mb4_0900_ai_ci`                           |
+
+### Python Models
+
+dbt-mysql supports [Python models](https://docs.getdbt.com/docs/build/python-models) on MySQL 8.0+ with two execution backends: **pandas** (default) and **PySpark**.
+
+Python models run locally — the Python code is executed as a subprocess on the machine running dbt, and results are written back to MySQL via SQLAlchemy (pandas) or JDBC (PySpark).
+
+#### Installation
+
+```shell
+# For pandas support (recommended)
+$ python -m pip install "dbt-mysql[python-models]"
+
+# For PySpark support
+$ python -m pip install "dbt-mysql[pyspark]"
+```
+
+#### Usage
+
+Create a `.py` file in your `models/` directory:
+
+```python
+# models/my_python_model.py
+import pandas as pd
+
+def model(dbt, session):
+    # Reference other models
+    upstream_df = dbt.ref("upstream_model")
+
+    # Reference sources
+    source_df = dbt.source("my_source", "my_table")
+
+    # Your transformation logic
+    result = upstream_df.merge(source_df, on="id")
+    result["new_column"] = result["value"] * 2
+
+    return result
+```
+
+#### Configuration
+
+Configure the submission method in your model's config:
+
+```python
+# models/my_python_model.py
+def model(dbt, session):
+    dbt.config(
+        materialized="table",
+        submission_method="pandas",  # or "pyspark"
+        timeout=300,                 # execution timeout in seconds
+    )
+    # ...
+```
+
+Or in `dbt_project.yml`:
+
+```yaml
+models:
+  your_project:
+    python_models:
+      +materialized: table
+      +submission_method: pandas  # or "pyspark"
+```
+
+#### Pandas Backend
+
+- The `session` parameter is a SQLAlchemy `Engine` connected to your MySQL database
+- Your model must return a `pandas.DataFrame`
+- Results are written via `DataFrame.to_sql()` with chunked inserts
+
+#### PySpark Backend
+
+- The `session` parameter is a `SparkSession` with the MySQL JDBC driver configured
+- Your model can return a PySpark `DataFrame` or a pandas `DataFrame` (auto-converted)
+- Results are written via Spark's JDBC writer
+- Configure the Spark master via the `spark_master` config option (defaults to `local[*]`)
+- Requires the MySQL JDBC driver (auto-downloaded via `spark.jars.packages`)
 
 ### Notes
 
